@@ -1,209 +1,150 @@
-# AI Chatbot using Deep Learning and Natural Language Processing
-* Test out my chatbot at my personal portfolio: https://ongaunjie.com
-* **IMPORTANT NOTE:** If the chatbot is not responding, it is because it takes about 2-5 minutes for it to spin up. This is due to the limitations of free deployments on [Render](https://render.com/). The service will go into hibernation mode after 15 minutes of inactivity.
+# Aura AI Chatbot Platform
 
-# To learn more about how it works and how to train a custom chatbot, please read below:
-## Overview
-### This repository covers four main components:
-* Development of an intent-based chatbot using NLTK and Deep Learning models. 
-* Integrating the Chatbot with APIs (Weather API, Movie API) and also parsing data from wikipedia using the wikipedia library in python.
-* Establishment of an API endpoint using the flask framework.
-* Creation of a user interface for the chatbot using JavaScript, HTML, CSS, and ReactJS, ensuring a seamless and interactive user experience.
+A production-style upgrade of the original Flask, PyTorch, NLTK intent chatbot into a modern AI SaaS application with a Vite React frontend, JWT authentication, MongoDB chat history, API integrations, and deployment assets.
 
-## a) Creating the chatbot using NLTK and Feedforward Neural Network (FNN):
+## Folder Structure
 
-## Chatbot Features
-- **Intent Recognition:** Utilizes Natural Language Processing to recognize user intents.
-- **NLTK Library:** Leverages the NLTK library for NLP tasks such as tokenization, stemming and Bag of Words.
-- **Deep Learning Model:** Implements a Feedforward Neutral-Network for predicting user intents. 
-
-## Chatbot applications
-* Customer Support: Implementing chatbots for various industries, such as e-commerce, healthcare, finance, and technology, providing efficient and responsive customer support services.
-
-# General process of creating a functional intent-based chatbot:
-## 1) Data Preparation: 
-* Preparing a dataset that includes examples of user inputs and corresponding intents. Each input is associated with a specific intent.
-
-### A snippet of the data used for training, **the data are in the form of .json format**
-```
-{
-  "intents": [
-    {
-      "tag": "greeting",
-      "patterns": [
-        "Hi",
-        "Hey",
-        "How are you",
-        "Hello",
-        "Good day",
-        "Yo"
-      ],
-      "responses": [
-        "Hey :-)",
-        "Hello, thanks for visiting",
-        "Hi there, what can I do for you?",
-        "Hi there, how can I help?",
-        "Greetings!",
-        "Good to see you!",
-        "Hello, how can I assist you today?",
-        "Hi! I'm here to help.",
-        "Welcome! How can I be of service?",
-        "Hello, what can I answer for you?"
-    ]
-    },
+```text
+AI-Chatbot-DL-NLP/
+├── app.py
+├── backend/app
+│   ├── routes
+│   ├── services
+│   ├── auth.py
+│   ├── db.py
+│   └── models.py
+├── chatbotui
+│   ├── src/components
+│   ├── src/pages
+│   ├── src/state
+│   └── src/api
+├── intents.json
+├── data.pth
+├── Dockerfile
+└── docker-compose.yml
 ```
 
-## 2) Data preprocessing: 
-### Before model training, it is necessary to perform tokenization, stemming, and create a Bag of Words representation for the intents.
-* Tokenization is used to break down user inputs and intents into individual words.
-* Stemming is applied to reduce words to their base form, helping the model handle variations.
-* Bag of Words is a representation of the intents, creating a numerical format for training the machine learning model.
+## Backend Architecture
 
-## 3) Model Training: 
-* The prepared dataset, including tokenized and preprocessed intents, is used to train a Feedforward Neural Network (FNN).
-* The FNN is implemented using a deep learning framework, such as PyTorch or TensorFlow. (For this repo, I am using PyTorch)
-* The neural network architecture comprises input, hidden, and output layers, with appropriate activation functions like ReLU for non-linearity.
-* During training, the model learns to map tokenized input sequences to corresponding intents.
-* The loss function is employed to measure the difference between predicted and actual intents, and optimization techniques, like stochastic gradient descent, are utilized to minimize this loss.
-* The training process involves multiple epochs, refining the model's parameters to enhance its predictive accuracy.
-* The trained model is saved for later use in the chatbot application.
+- Flask app factory with Flask-CORS, Flask-Limiter, and Flask-SocketIO.
+- JWT auth in `backend/app/auth.py`.
+- Modular route files for auth, chat, and admin APIs.
+- MongoDB persistence with an in-memory fallback for beginner setup.
+- `ChatEngine` keeps the existing PyTorch feedforward intent classifier and adds command routing plus optional OpenAI/Gemini fallback.
 
-# How to train your own custom chatbot ?
+## Frontend Architecture
 
-## Overview of the python files used for this part:
-* ntlk_utils.py: contains custom functions
-* model.py: contains a class created for the FNN
-* train.py: Used to preprocess the intents.json and train the model
-* chat.py: This is the file where it utilizes the model generated from training and predicts on user inputs
+- React + Vite.
+- Tailwind CSS glassmorphism design system.
+- Framer Motion page transitions.
+- Dark/light mode provider.
+- Auth provider with JWT persistence.
+- Pages: Landing, Login/Register, Dashboard, Chat, Settings, Admin Panel, Profile.
+- Chat UI supports session sidebar, typing state, markdown rendering, and highlighted code blocks.
 
-## Clone repository and create a python virtual environment
-```
-git clone https://github.com/ongaunjie1/AI-Chatbot-DL-NLP.git
-cd AI-Chatbot-DL-NLP
+## Database Schema
+
+- `users`: name, email, password_hash, role, avatar, created_at, updated_at
+- `chat_sessions`: user_id, title, saved, created_at, updated_at
+- `chat_messages`: session_id, user_id, role, content, metadata, created_at
+- `faq`: question, answer, tags, created_at
+- `analytics`: event, user_id, metadata, created_at
+
+## API Routes
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `GET /api/sessions`
+- `POST /api/sessions`
+- `GET /api/sessions/:id/messages`
+- `PATCH /api/sessions/:id`
+- `POST /api/chat`
+- `GET /api/admin/analytics`
+- `GET /api/admin/faq`
+- `POST /api/admin/faq`
+- WebSocket event: `chat:send` emits `chat:message`
+
+## Authentication Flow
+
+1. React posts login/register credentials.
+2. Flask verifies the user and signs a JWT.
+3. React stores the JWT in `localStorage`.
+4. Protected API requests include `Authorization: Bearer <token>`.
+5. Admin routes require a JWT payload with `role=admin`.
+
+## AI Flow
+
+1. Commands route directly to integrations: `!weather`, `!movie`, `!wiki`.
+2. Normal messages run through the existing PyTorch/NLTK intent classifier.
+3. Low-confidence answers can fall back to OpenAI or Gemini when configured.
+4. Conversation history is passed to the LLM fallback and stored in MongoDB.
+
+## Setup
+
+### Backend
+
+```bash
+cd ~/chat_bot/AI-Chatbot-DL-NLP
 python -m venv venv
-venv\Scripts\activate
-```
-## Install dependencies:
-```
-(venv) pip install Flask torch torchvision nltk
-```
-or 
-```
-(venv) pip install -r requirements.txt
-```
-
-## Install nltk package
-```
-(venv) python
->>> import nltk
->>> nltk.download('punkt')
-```
-## Modify intents.json with different intents and responses for your Chatbot
-* This part is where you can customize your own data
-
-## Model training
-```
-(venv) python train.py
-```
-![image](https://github.com/ongaunjie1/AI-Chatbot-DL-NLP/assets/118142884/2c796185-d59e-4f94-ac83-46b18490f93d)
-
-## To start chatting with your chatbot
-```
-(venv) python chat.py
-```
-![image](https://github.com/ongaunjie1/AI-Chatbot-DL-NLP/assets/118142884/4cf5c47a-385b-4814-9cd1-fc70d4241008)
-
-## b) Integrating APIs into the chatbot 
-* Weather API: fetch real-time weather information based on user queries
-* Movie API: fetch movie title's data based on user queries
-* For the weather API, use [openweathermap](https://openweathermap.org/api)
-* For the movie API, use [themoviedb](https://developer.themoviedb.org/reference/intro/getting-started)
-* This requires knowledge on extracting data from APIs, read the documentations for more details
-
-### Refer below for a snippet of how to integrate APIs. NOTE: Add-on the integration within the chat.py file
-#### Required library
-```
-pip install requests
-```
-
-```
-def weather_details(city):
-    api_key = 'INSERT YOUR API KEY HERE'
-    country_code = 'MY'
-    city_name = city
-    search_url = f'http://api.openweathermap.org/data/2.5/weather?q={city_name},{country_code}&appid={api_key}'
-
-    # Make the API call to search for the movie
-    response2 = requests.get(search_url)
-
-    if response2.status_code == 200:
-        data = response2.json()
-        if len(data) > 0:
-            city = data['name']
-            temp_celsius = kelvin_to_celsius(data['main']['temp'])
-            formatted_celsius = f'{temp_celsius}°C'
-            description = data['weather'][0]['description']
-            humidity = data['main']['humidity']
-            formatted_humidity = f'{humidity}%'
-            wind_speed = data['wind']['speed']
-            formatted_wind = f'{wind_speed}m/s'
-
-            city_details = {
-                    'city': city,
-                    'celsius': formatted_celsius,
-                    'description': description,
-                    'humidity': formatted_humidity,
-                    'Wind Speed': formatted_wind }
-
-            return city_details
-        else:
-            print(f'No results found for {city}')
-    else:
-        print(f'Failed to retrieve data for {city}')
-
-    return None
-```
-* Refer to the chat.py for the movie API implementation and also using the wikipedia library to parse data.
-* Upon adding APIs, you will need to create conditional statements (if, elif, else) to help the chatbot differentiate between different types of user queries and trigger specific actions or responses.
-
-### Weather query example:
-![image](https://github.com/ongaunjie1/AI-Chatbot-DL-NLP/assets/118142884/2852d30b-0a35-4b9d-b790-b43d3188f86f)
-
-## c) Establishing an API endpoint using the flask framework 
-```
-from flask import Flask, render_template, request, jsonify
-from flask_cors import CORS
-from chat import get_response
-import download_nltk_data
-
-app = Flask(__name__)
-CORS(app)
-
-@app.post("/predict")
-def predict():
-    text = request.get_json().get("message")
-    # TODO check if text is valid
-    response = get_response(text)
-    message = {"answer": response}
-    return jsonify(message)
-
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=8000)
-```
-
-### After creating an end point, you can test it locally to make sure that it works
-```
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 python app.py
 ```
-![image](https://github.com/ongaunjie1/AI-Chatbot-DL-NLP/assets/118142884/65a34032-f38c-480a-928d-5e61463dda88)
-* http://127.0.0.1:8000/predict 
-* To deploy your chatbot's backend into the cloud. A free option is by using [Render](https://render.com/).
 
-## d) Designing a chatbot user interface for front-end web application
-* If you have experience working with front-end frameworks such as CSS, HTML and JavaScript
-* You can refer to an chatbot UI made by me within the chatbotui folder.
-* Feel free to modify the design to your own liking.
-* To test out a live version of the chatbot, check out my portfolio. [Portfolio](https://ongaunjie.com)
+Backend: `http://localhost:8000`
 
-### Showcase of the user interface
-![image](https://github.com/ongaunjie1/AI-Chatbot-DL-NLP/assets/118142884/161a333c-34b0-4e7e-83d1-6468d9cef9cb)
+### Frontend
+
+```bash
+cd ~/chat_bot/AI-Chatbot-DL-NLP/chatbotui
+npm install
+npm run dev
+```
+
+Frontend: `http://localhost:5173`
+
+## Environment Variables
+
+Copy `.env.example` to `.env`.
+
+- `MONGO_URI`
+- `JWT_SECRET`
+- `OPENWEATHER_API_KEY`
+- `TMDB_API_KEY`
+- `DEFAULT_LLM_PROVIDER` as `local`, `openai`, or `gemini`
+- `OPENAI_API_KEY`
+- `GEMINI_API_KEY`
+- `VITE_API_URL`
+- `VITE_SOCKET_URL`
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+Services:
+
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:8000`
+- MongoDB: `localhost:27017`
+
+## Deployment Steps
+
+1. Create a production MongoDB database, for example MongoDB Atlas.
+2. Set strong `SECRET_KEY` and `JWT_SECRET` values.
+3. Set `CORS_ORIGINS` to your production frontend URL.
+4. Build React with `npm run build`.
+5. Serve `chatbotui/dist` with Nginx, Vercel, Netlify, or the included Docker setup.
+6. Run Flask behind Gunicorn/Eventlet or a platform process manager.
+7. Store all API keys in platform secrets.
+
+## Next Improvements
+
+- Add more examples to `intents.json` and rerun `python train.py`.
+- Connect FAQ entries to a vector index for semantic retrieval.
+- Wire the microphone and speaker buttons to browser SpeechRecognition and SpeechSynthesis APIs.
+- Add image upload storage with S3, Cloudinary, or local object storage.
+# AI_Chatbot_NLP
